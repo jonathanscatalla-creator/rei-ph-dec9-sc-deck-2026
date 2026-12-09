@@ -23,6 +23,33 @@ export interface OrgPuzzleTile {
 
 export const TOTAL_SLIDES = 9;
 
+export const PARTICIPANT_ORGANIZATIONS: string[] = [
+  "Forum for the Future",
+  "The CentRE",
+  "ICSC",
+  "Oxfam Pilipinas",
+  "FES Philippines",
+  "BHRC",
+  "Ocean Energy Pathway (OEP)",
+  "Observer / Guest",
+];
+
+export const REFLECTION_CARD_KEYS = new Set<string>([
+  // Slide 5 — H1 Baseline Reflection Prompts
+  "s5-q1",
+  "s5-q2",
+  "s5-q3",
+  "s5-q4",
+  // Slide 7 — 7-Org 2030 Role Puzzle Tiles
+  "s7-forum",
+  "s7-centre",
+  "s7-icsc",
+  "s7-oxfam",
+  "s7-fes",
+  "s7-bhrc",
+  "s7-oep",
+]);
+
 export const SLIDE_PILLS: SlidePillMeta[] = [
   { num: 1, label: "1. Cover" },
   { num: 2, label: "2. Check-In" },

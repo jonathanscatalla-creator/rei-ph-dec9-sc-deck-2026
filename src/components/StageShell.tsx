@@ -3,10 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SLIDE_PILLS, TOTAL_SLIDES } from "@/data/deckData";
 
+import { ParticipantProfile } from "./ParticipantLoginModal";
+
 interface StageShellProps {
   currentSlide: number;
   notesOpen: boolean;
   isFacilitator: boolean;
+  participant: ParticipantProfile | null;
   onGoToSlide: (slideNum: number) => void;
   onPrevSlide: () => void;
   onNextSlide: () => void;
@@ -14,6 +17,7 @@ interface StageShellProps {
   onPrint: () => void;
   onOpenFacilitatorLogin: () => void;
   onLogoutFacilitator: () => void;
+  onEditParticipant: () => void;
   children: React.ReactNode;
 }
 
@@ -21,6 +25,7 @@ export function StageShell({
   currentSlide,
   notesOpen,
   isFacilitator,
+  participant,
   onGoToSlide,
   onPrevSlide,
   onNextSlide,
@@ -28,6 +33,7 @@ export function StageShell({
   onPrint,
   onOpenFacilitatorLogin,
   onLogoutFacilitator,
+  onEditParticipant,
   children,
 }: StageShellProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -112,6 +118,43 @@ export function StageShell({
         aria-label="REI Philippines Steering Committee Interactive Presentation"
       >
         {children}
+
+        {/* Subtle Participant Identity Pill (lower-left when not facilitator) */}
+        {!isFacilitator && participant && (
+          <button
+            type="button"
+            id="btn-participant-badge"
+            onClick={onEditParticipant}
+            title="Edit Nickname or Organization"
+            style={{
+              position: "absolute",
+              left: 24,
+              bottom: 18,
+              zIndex: 40,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 8,
+              padding: "6px 12px",
+              borderRadius: 8,
+              border: "1px solid rgba(25, 43, 65, 0.14)",
+              background: "rgba(255, 255, 255, 0.78)",
+              color: "var(--navy)",
+              fontFamily: "var(--font-barlow), Barlow, sans-serif",
+              fontSize: 13,
+              fontWeight: 700,
+              cursor: "pointer",
+            }}
+          >
+            <i
+              className="fa-solid fa-user-check"
+              style={{ color: "var(--teal)", fontSize: 12 }}
+            />
+            <span>{participant.nickname}</span>
+            <span style={{ color: "var(--slate)", fontWeight: 600 }}>
+              · {participant.organization}
+            </span>
+          </button>
+        )}
 
         {/* Subtle Facilitator Login Trigger (lower-right corner of Slide 1 only) */}
         {!isFacilitator && currentSlide === 1 && (

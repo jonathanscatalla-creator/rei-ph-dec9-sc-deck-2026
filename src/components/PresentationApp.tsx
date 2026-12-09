@@ -12,6 +12,10 @@ import { SlideDetailModal } from "./SlideDetailModal";
 import { SpeakerNotesDrawer } from "./SpeakerNotesDrawer";
 import { FacilitatorLoginModal } from "./FacilitatorLoginModal";
 import {
+  ParticipantLoginModal,
+  ParticipantProfile,
+} from "./ParticipantLoginModal";
+import {
   Slide01Cover,
   Slide02CheckIn,
   Slide03ThreeHorizons,
@@ -32,6 +36,7 @@ function parseSlideFromHash(): number | null {
 }
 
 const FACILITATOR_STORAGE_KEY = "rei_ph_facilitator_auth";
+const PARTICIPANT_STORAGE_KEY = "rei_ph_participant_profile";
 
 export function PresentationApp() {
   const [currentSlide, setCurrentSlide] = useState<number>(1);
@@ -41,15 +46,36 @@ export function PresentationApp() {
     useState<HorizonKey | null>(null);
   const [isFacilitator, setIsFacilitator] = useState<boolean>(false);
   const [loginModalOpen, setLoginModalOpen] = useState<boolean>(false);
+  const [participant, setParticipant] = useState<ParticipantProfile | null>(
+    null
+  );
+  const [participantModalOpen, setParticipantModalOpen] =
+    useState<boolean>(false);
+
+  const handleParticipantSubmit = useCallback((profile: ParticipantProfile) => {
+    setParticipant(profile);
+    setParticipantModalOpen(false);
+    if (typeof window !== "undefined") {
+      try {
+        window.sessionStorage.setItem(
+          PARTICIPANT_STORAGE_KEY,
+          JSON.stringify(profile)
+        );
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }, []);
 
   const handleFacilitatorLoginSuccess = useCallback(() => {
     setIsFacilitator(true);
     setLoginModalOpen(false);
+    setParticipantModalOpen(false);
     if (typeof window !== "undefined") {
       try {
         window.sessionStorage.setItem(FACILITATOR_STORAGE_KEY, "true");
       } catch {
-        // Ignore storage errors in restricted contexts
+        // Ignore storage errors
       }
     }
   }, []);
@@ -143,24 +169,42 @@ export function PresentationApp() {
     window.print();
   }, []);
 
-  // Initialize from URL hash, ?print=1, and facilitator session
+  // Initialize from URL hash, ?print=1, facilitator session, and participant session
   useEffect(() => {
     const initialSlide = parseSlideFromHash();
     if (initialSlide) {
       setCurrentSlide(initialSlide);
     }
 
+    const params = new URLSearchParams(window.location.search);
+    const isPrint = params.get("print") === "1";
+    if (isPrint) {
+      document.body.classList.add("print-mode");
+    }
+
+    let hasFacilitator = false;
+    let hasParticipant = false;
     try {
       if (window.sessionStorage.getItem(FACILITATOR_STORAGE_KEY) === "true") {
         setIsFacilitator(true);
+        hasFacilitator = true;
+      }
+      const savedParticipant = window.sessionStorage.getItem(
+        PARTICIPANT_STORAGE_KEY
+      );
+      if (savedParticipant) {
+        const parsed = JSON.parse(savedParticipant) as ParticipantProfile;
+        if (parsed?.nickname && parsed?.organization) {
+          setParticipant(parsed);
+          hasParticipant = true;
+        }
       }
     } catch {
       // Ignore storage errors
     }
 
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("print") === "1") {
-      document.body.classList.add("print-mode");
+    if (!isPrint && !hasFacilitator && !hasParticipant) {
+      setParticipantModalOpen(true);
     }
 
     const handleHashChange = () => {
@@ -182,9 +226,24 @@ export function PresentationApp() {
   // Global keyboard shortcuts (navigation gated to facilitator mode)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTypingField =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+
       if (loginModalOpen) {
         if (e.key === "Escape") {
           setLoginModalOpen(false);
+        }
+        return;
+      }
+
+      if (participantModalOpen) {
+        if (e.key === "Escape" && participant) {
+          setParticipantModalOpen(false);
         }
         return;
       }
@@ -199,6 +258,8 @@ export function PresentationApp() {
           return;
         }
       }
+
+      if (isTypingField) return;
 
       if (activeModalKey) {
         if (e.key === "ArrowLeft") stepModal(-1);
@@ -237,6 +298,8 @@ export function PresentationApp() {
     loginModalOpen,
     nextSlide,
     notesOpen,
+    participant,
+    participantModalOpen,
     prevSlide,
     stepModal,
     triggerFullscreen,
@@ -247,6 +310,7 @@ export function PresentationApp() {
       currentSlide={currentSlide}
       notesOpen={notesOpen}
       isFacilitator={isFacilitator}
+      participant={participant}
       onGoToSlide={goToSlide}
       onPrevSlide={prevSlide}
       onNextSlide={nextSlide}
@@ -254,6 +318,7 @@ export function PresentationApp() {
       onPrint={handlePrint}
       onOpenFacilitatorLogin={() => setLoginModalOpen(true)}
       onLogoutFacilitator={handleFacilitatorLogout}
+      onEditParticipant={() => setParticipantModalOpen(true)}
     >
       <Slide01Cover isActive={currentSlide === 1} onOpenModal={openModal} />
       <Slide02CheckIn isActive={currentSlide === 2} />
@@ -284,8 +349,21 @@ export function PresentationApp() {
       <SlideDetailModal
         activeModalKey={activeModalKey}
         slideModalKeys={slideModalKeys}
+        participant={participant}
+        isFacilitator={isFacilitator}
         onClose={closeModal}
         onStep={stepModal}
+      />
+
+      <ParticipantLoginModal
+        isOpen={participantModalOpen}
+        initialProfile={participant}
+        onSubmit={handleParticipantSubmit}
+        onOpenFacilitatorLogin={() => {
+          setParticipantModalOpen(false);
+          setLoginModalOpen(true);
+        }}
+        onClose={participant ? () => setParticipantModalOpen(false) : undefined}
       />
 
       <FacilitatorLoginModal
