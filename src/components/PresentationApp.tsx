@@ -16,6 +16,7 @@ import {
   fetchActiveParticipants,
   upsertParticipantPresence,
 } from "@/lib/participantsStore";
+import { fetchActiveSlide, publishActiveSlide } from "@/lib/slideSyncStore";
 import { StageShell } from "./StageShell";
 import { SlideDetailModal } from "./SlideDetailModal";
 import { SpeakerNotesDrawer } from "./SpeakerNotesDrawer";
@@ -108,6 +109,7 @@ export function PresentationApp() {
     setIsFacilitator(true);
     setLoginModalOpen(false);
     setParticipantModalOpen(false);
+    publishActiveSlide(currentSlide);
     if (typeof window !== "undefined") {
       try {
         window.sessionStorage.setItem(FACILITATOR_STORAGE_KEY, "true");
@@ -115,7 +117,7 @@ export function PresentationApp() {
         // Ignore storage errors
       }
     }
-  }, []);
+  }, [currentSlide]);
 
   const handleFacilitatorLogout = useCallback(() => {
     setIsFacilitator(false);
@@ -129,18 +131,24 @@ export function PresentationApp() {
     }
   }, []);
 
-  const goToSlide = useCallback((num: number) => {
-    const clamped = Math.max(1, Math.min(TOTAL_SLIDES, num));
-    setCurrentSlide(clamped);
-    setActiveModalKey(null);
-    setHighlightedHorizon(null);
-    if (typeof window !== "undefined") {
-      const targetHash = `#slide-${clamped}`;
-      if (window.location.hash !== targetHash) {
-        window.history.replaceState(null, "", targetHash);
+  const goToSlide = useCallback(
+    (num: number) => {
+      const clamped = Math.max(1, Math.min(TOTAL_SLIDES, num));
+      setCurrentSlide(clamped);
+      setActiveModalKey(null);
+      setHighlightedHorizon(null);
+      if (isFacilitator) {
+        publishActiveSlide(clamped);
       }
-    }
-  }, []);
+      if (typeof window !== "undefined") {
+        const targetHash = `#slide-${clamped}`;
+        if (window.location.hash !== targetHash) {
+          window.history.replaceState(null, "", targetHash);
+        }
+      }
+    },
+    [isFacilitator]
+  );
 
   const nextSlide = useCallback(() => {
     goToSlide(currentSlide + 1);
@@ -389,6 +397,39 @@ export function PresentationApp() {
     };
     refresh();
     const timer = setInterval(refresh, 5000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [isFacilitator]);
+
+  // Participant live slide sync (follow facilitator's active slide every 2s)
+  useEffect(() => {
+    if (isFacilitator) return;
+    let cancelled = false;
+
+    const syncSlide = () => {
+      fetchActiveSlide().then((remoteSlide) => {
+        if (cancelled || !remoteSlide) return;
+        setCurrentSlide((prev) => {
+          if (prev !== remoteSlide) {
+            setActiveModalKey(null);
+            setHighlightedHorizon(null);
+            if (typeof window !== "undefined") {
+              const targetHash = `#slide-${remoteSlide}`;
+              if (window.location.hash !== targetHash) {
+                window.history.replaceState(null, "", targetHash);
+              }
+            }
+            return remoteSlide;
+          }
+          return prev;
+        });
+      });
+    };
+
+    syncSlide();
+    const timer = setInterval(syncSlide, 2000);
     return () => {
       cancelled = true;
       clearInterval(timer);

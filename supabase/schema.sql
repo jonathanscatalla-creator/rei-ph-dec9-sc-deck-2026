@@ -54,3 +54,33 @@ create policy "Anyone can update deck participants"
   using (true)
   with check (char_length(trim(nickname)) > 0);
 
+-- Live slide sync state (Facilitator broadcasts current_slide, participants follow automatically)
+create table if not exists public.deck_state (
+  id text primary key default 'main',
+  current_slide int not null default 1 check (current_slide between 1 and 9),
+  updated_at timestamptz not null default now()
+);
+
+insert into public.deck_state (id, current_slide)
+values ('main', 1)
+on conflict (id) do nothing;
+
+alter table public.deck_state enable row level security;
+
+create policy "Anyone can read deck state"
+  on public.deck_state
+  for select
+  using (true);
+
+create policy "Anyone can insert deck state"
+  on public.deck_state
+  for insert
+  with check (current_slide between 1 and 9);
+
+create policy "Anyone can update deck state"
+  on public.deck_state
+  for update
+  using (true)
+  with check (current_slide between 1 and 9);
+
+
