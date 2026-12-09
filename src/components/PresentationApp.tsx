@@ -7,6 +7,10 @@ import {
   SLIDE_MODAL_KEYS,
   TOTAL_SLIDES,
 } from "@/data/deckData";
+import {
+  exportReflectionsToCsv,
+  fetchAllReflections,
+} from "@/lib/reflectionsStore";
 import { StageShell } from "./StageShell";
 import { SlideDetailModal } from "./SlideDetailModal";
 import { SpeakerNotesDrawer } from "./SpeakerNotesDrawer";
@@ -165,9 +169,26 @@ export function PresentationApp() {
     }
   }, []);
 
+  const [exportingCsv, setExportingCsv] = useState<boolean>(false);
+
   const handlePrint = useCallback(() => {
     window.print();
   }, []);
+
+  const handleExportCsv = useCallback(async () => {
+    if (exportingCsv) return;
+    setExportingCsv(true);
+    try {
+      const entries = await fetchAllReflections();
+      const titles: Record<string, string> = {};
+      for (const [key, entry] of Object.entries(MODAL_DATA)) {
+        titles[key] = entry.title;
+      }
+      exportReflectionsToCsv(entries, titles);
+    } finally {
+      setExportingCsv(false);
+    }
+  }, [exportingCsv]);
 
   // Initialize from URL hash, ?print=1, facilitator session, and participant session
   useEffect(() => {
@@ -316,6 +337,8 @@ export function PresentationApp() {
       onNextSlide={nextSlide}
       onToggleNotes={() => setNotesOpen((prev) => !prev)}
       onPrint={handlePrint}
+      onExportCsv={handleExportCsv}
+      exportingCsv={exportingCsv}
       onOpenFacilitatorLogin={() => setLoginModalOpen(true)}
       onLogoutFacilitator={handleFacilitatorLogout}
       onEditParticipant={() => setParticipantModalOpen(true)}

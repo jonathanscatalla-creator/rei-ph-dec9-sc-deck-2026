@@ -122,3 +122,86 @@ export async function submitReflection(input: {
   writeLocalReflections([entry, ...existing]);
   return entry;
 }
+
+export async function fetchAllReflections(): Promise<ReflectionEntry[]> {
+  const cfg = getSupabaseConfig();
+  if (cfg) {
+    try {
+      const res = await fetch(
+        `${cfg.url}/rest/v1/deck_reflections?order=created_at.asc`,
+        {
+          headers: {
+            apikey: cfg.anonKey,
+            Authorization: `Bearer ${cfg.anonKey}`,
+          },
+          cache: "no-store",
+        }
+      );
+      if (res.ok) {
+        const data = (await res.json()) as ReflectionEntry[];
+        return Array.isArray(data) ? data : [];
+      }
+    } catch {
+      // Fallback to localStorage if offline
+    }
+  }
+  return readLocalReflections().sort(
+    (a, b) =>
+      new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+  );
+}
+
+function escapeCsvCell(value: string): string {
+  const safe = String(value ?? "");
+  if (/[",\r\n]/.test(safe)) {
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+  return safe;
+}
+
+export function exportReflectionsToCsv(
+  entries: ReflectionEntry[],
+  cardTitles: Record<string, string>
+) {
+  const headers = [
+    "Slide",
+    "Card Key",
+    "Prompt / Tile",
+    "Nickname",
+    "Organization",
+    "Reflection",
+    "Submitted At",
+  ];
+
+  const rows = entries.map((e) => {
+    const slideNum = e.card_key.startsWith("s5-")
+      ? "Slide 5 (H1 Baseline)"
+      : e.card_key.startsWith("s7-")
+        ? "Slide 7 (7-Org 2030 Puzzle)"
+        : e.card_key;
+    return [
+      slideNum,
+      e.card_key,
+      cardTitles[e.card_key] ?? e.card_key,
+      e.nickname,
+      e.organization,
+      e.content,
+      e.created_at,
+    ]
+      .map(escapeCsvCell)
+      .join(",");
+  });
+
+  const csvContent = "\uFEFF" + [headers.join(","), ...rows].join("\r\n");
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const dateStamp = new Date().toISOString().slice(0, 10);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `rei-ph-dec9-reflections-${dateStamp}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+

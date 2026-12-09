@@ -15,6 +15,8 @@ interface StageShellProps {
   onNextSlide: () => void;
   onToggleNotes: () => void;
   onPrint: () => void;
+  onExportCsv: () => void;
+  exportingCsv: boolean;
   onOpenFacilitatorLogin: () => void;
   onLogoutFacilitator: () => void;
   onEditParticipant: () => void;
@@ -31,6 +33,8 @@ export function StageShell({
   onNextSlide,
   onToggleNotes,
   onPrint,
+  onExportCsv,
+  exportingCsv,
   onOpenFacilitatorLogin,
   onLogoutFacilitator,
   onEditParticipant,
@@ -250,6 +254,17 @@ export function StageShell({
                 title="Print / PDF Mode (P)"
               >
                 <i className="fa-solid fa-file-pdf" /> PDF (P)
+              </button>
+              <button
+                type="button"
+                className="ctrl-btn"
+                id="btn-export-csv"
+                onClick={onExportCsv}
+                disabled={exportingCsv}
+                title="Download all Slide 5 & Slide 7 reflections as CSV"
+              >
+                <i className="fa-solid fa-file-csv" />{" "}
+                {exportingCsv ? "Exporting..." : "CSV"}
               </button>
               <button
                 type="button"
