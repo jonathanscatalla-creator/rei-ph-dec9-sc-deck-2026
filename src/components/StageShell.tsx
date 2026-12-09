@@ -14,6 +14,9 @@ interface StageShellProps {
   onPrevSlide: () => void;
   onNextSlide: () => void;
   onToggleNotes: () => void;
+  rosterOpen: boolean;
+  participantCount: number;
+  onToggleRoster: () => void;
   onPrint: () => void;
   onExportCsv: () => void;
   exportingCsv: boolean;
@@ -32,6 +35,9 @@ export function StageShell({
   onPrevSlide,
   onNextSlide,
   onToggleNotes,
+  rosterOpen,
+  participantCount,
+  onToggleRoster,
   onPrint,
   onExportCsv,
   exportingCsv,
@@ -245,6 +251,15 @@ export function StageShell({
                 title="Speaker Notes (N)"
               >
                 <i className="fa-solid fa-note-sticky" /> Notes (N)
+              </button>
+              <button
+                type="button"
+                className={`ctrl-btn${rosterOpen ? " active-btn" : ""}`}
+                id="btn-roster"
+                onClick={onToggleRoster}
+                title="View Logged-In Participants"
+              >
+                <i className="fa-solid fa-users" /> {participantCount}
               </button>
               <button
                 type="button"

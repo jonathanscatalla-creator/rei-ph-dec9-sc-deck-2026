@@ -11,9 +11,15 @@ import {
   exportReflectionsToCsv,
   fetchAllReflections,
 } from "@/lib/reflectionsStore";
+import {
+  ActiveParticipant,
+  fetchActiveParticipants,
+  upsertParticipantPresence,
+} from "@/lib/participantsStore";
 import { StageShell } from "./StageShell";
 import { SlideDetailModal } from "./SlideDetailModal";
 import { SpeakerNotesDrawer } from "./SpeakerNotesDrawer";
+import { ParticipantsRosterDrawer } from "./ParticipantsRosterDrawer";
 import { FacilitatorLoginModal } from "./FacilitatorLoginModal";
 import {
   ParticipantLoginModal,
@@ -41,10 +47,31 @@ function parseSlideFromHash(): number | null {
 
 const FACILITATOR_STORAGE_KEY = "rei_ph_facilitator_auth";
 const PARTICIPANT_STORAGE_KEY = "rei_ph_participant_profile";
+const SESSION_ID_STORAGE_KEY = "rei_ph_session_id";
+
+function getOrCreateSessionId(): string {
+  if (typeof window === "undefined") return "ssr";
+  try {
+    const existing = window.sessionStorage.getItem(SESSION_ID_STORAGE_KEY);
+    if (existing) return existing;
+    const created =
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    window.sessionStorage.setItem(SESSION_ID_STORAGE_KEY, created);
+    return created;
+  } catch {
+    return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  }
+}
 
 export function PresentationApp() {
   const [currentSlide, setCurrentSlide] = useState<number>(1);
   const [notesOpen, setNotesOpen] = useState<boolean>(false);
+  const [rosterOpen, setRosterOpen] = useState<boolean>(false);
+  const [activeParticipants, setActiveParticipants] = useState<
+    ActiveParticipant[]
+  >([]);
   const [activeModalKey, setActiveModalKey] = useState<string | null>(null);
   const [highlightedHorizon, setHighlightedHorizon] =
     useState<HorizonKey | null>(null);
@@ -68,6 +95,12 @@ export function PresentationApp() {
       } catch {
         // Ignore storage errors
       }
+      const sessionId = getOrCreateSessionId();
+      upsertParticipantPresence({
+        sessionId,
+        nickname: profile.nickname,
+        organization: profile.organization,
+      });
     }
   }, []);
 
@@ -326,6 +359,42 @@ export function PresentationApp() {
     triggerFullscreen,
   ]);
 
+  // Participant presence heartbeat (every 20s)
+  useEffect(() => {
+    if (!participant) return;
+    const sessionId = getOrCreateSessionId();
+    const sendBeat = () => {
+      upsertParticipantPresence({
+        sessionId,
+        nickname: participant.nickname,
+        organization: participant.organization,
+      });
+    };
+    sendBeat();
+    const timer = setInterval(sendBeat, 20000);
+    return () => clearInterval(timer);
+  }, [participant]);
+
+  // Facilitator live roster polling (every 5s)
+  useEffect(() => {
+    if (!isFacilitator) {
+      setRosterOpen(false);
+      return;
+    }
+    let cancelled = false;
+    const refresh = () => {
+      fetchActiveParticipants().then((list) => {
+        if (!cancelled) setActiveParticipants(list);
+      });
+    };
+    refresh();
+    const timer = setInterval(refresh, 5000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [isFacilitator]);
+
   return (
     <StageShell
       currentSlide={currentSlide}
@@ -336,6 +405,9 @@ export function PresentationApp() {
       onPrevSlide={prevSlide}
       onNextSlide={nextSlide}
       onToggleNotes={() => setNotesOpen((prev) => !prev)}
+      rosterOpen={rosterOpen}
+      participantCount={activeParticipants.length}
+      onToggleRoster={() => setRosterOpen((prev) => !prev)}
       onPrint={handlePrint}
       onExportCsv={handleExportCsv}
       exportingCsv={exportingCsv}
@@ -366,6 +438,14 @@ export function PresentationApp() {
           currentSlide={currentSlide}
           isOpen={notesOpen}
           onClose={() => setNotesOpen(false)}
+        />
+      )}
+
+      {isFacilitator && (
+        <ParticipantsRosterDrawer
+          isOpen={rosterOpen}
+          participants={activeParticipants}
+          onClose={() => setRosterOpen(false)}
         />
       )}
 

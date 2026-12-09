@@ -24,3 +24,33 @@ create policy "Anyone can insert deck reflections"
   on public.deck_reflections
   for insert
   with check (char_length(trim(content)) > 0 and char_length(trim(nickname)) > 0);
+
+-- Live participant presence table for Facilitator Roster view
+create table if not exists public.deck_participants (
+  session_id text primary key,
+  nickname text not null,
+  organization text not null,
+  last_seen timestamptz not null default now()
+);
+
+create index if not exists idx_deck_participants_last_seen
+  on public.deck_participants (last_seen desc);
+
+alter table public.deck_participants enable row level security;
+
+create policy "Anyone can read deck participants"
+  on public.deck_participants
+  for select
+  using (true);
+
+create policy "Anyone can upsert deck participants"
+  on public.deck_participants
+  for insert
+  with check (char_length(trim(nickname)) > 0);
+
+create policy "Anyone can update deck participants"
+  on public.deck_participants
+  for update
+  using (true)
+  with check (char_length(trim(nickname)) > 0);
+
